@@ -1,6 +1,6 @@
 set -euo pipefail
 
-pkill -f macOS_new.py 2>/dev/null || true
+pkill -f macOS.py 2>/dev/null || true
 osascript -e 'quit app "Qobuz"' 2>/dev/null || true
 sleep 2
 
