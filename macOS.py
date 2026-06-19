@@ -4,11 +4,12 @@ import threading
 import time
 import os
 import requests
+import asyncio
 import subprocess  # New dependency for macOS AppleScript execution
 from packaging.version import parse as parse_version
 
 # --- 1. Versioning and Update Configuration ---
-LOCAL_VERSION = "1.0.0"
+LOCAL_VERSION = "1.0.1"
 # GitHub links (configured to your repo: Seeyaflying/Qobuz-RPC)
 VERSION_URL = "https://raw.githubusercontent.com/Seeyaflying/Qobuz-RPC/main/latest_version.txt"
 DOWNLOAD_URL = "https://github.com/Seeyaflying/Qobuz-RPC/releases/latest"
@@ -145,8 +146,53 @@ class RPCSynchronizer(threading.Thread):
                 print(f"Error while closing RPC: {e}")
         self.app.update_status("Stopped")
 
+def get_qobuz_track_info_macos(self):
+    applescript = f'''
+    tell application "System Events"
+        if not (exists process "{QOBUZ_APPLICATION_NAME}") then
+            return ""
+        end if
+
+        tell process "{QOBUZ_APPLICATION_NAME}"
+            if (count of windows) is 0 then
+                return "{QOBUZ_APPLICATION_NAME}"
+            end if
+
+            set windowTitle to name of front window
+            if windowTitle is missing value then
+                return "{QOBUZ_APPLICATION_NAME}"
+            end if
+
+            return windowTitle as text
+        end tell
+    end tell
+    '''
+
+    try:
+        result = subprocess.run(
+            ["osascript", "-e", applescript],
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        print("Qobuz window query timed out.")
+        return None
+
+    if result.returncode != 0:
+        print(f"Qobuz window query failed: {result.stderr.strip()}")
+        return None
+
+    title = result.stdout.strip()
+    if not title:
+        return None
+
+    print(f"Qobuz window title: {title!r}")
+    return title
+
     # --- MACOS SPECIFIC TRACKING FUNCTION ---
-    def get_qobuz_track_info_macos(self):
+    def get_qobuz_track_info_macos_old(self):
         """
         Uses AppleScript to check if Qobuz is running and get the current track info.
         Returns: The title string ("Song Title - Artist Name"), "Qobuz" (if running but paused), or None (if not running).
